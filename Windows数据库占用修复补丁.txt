@@ -1,0 +1,90 @@
+diff --git a/source/app.py b/source/app.py
+index 7a54d89..4c1eaed 100644
+--- a/source/app.py
++++ b/source/app.py
+@@ -4,6 +4,7 @@ Team AAA
+ """
+ import os
+ import sqlite3
++from contextlib import closing
+ from datetime import datetime
+ from flask import Flask, render_template, request, jsonify
+ 
+@@ -15,7 +16,8 @@ DB_PATH = os.environ.get('DATABASE_PATH', os.path.join(os.path.dirname(__file__)
+ 
+ # ---------- 数据库初始化 ----------
+ def init_db():
+-    with sqlite3.connect(DB_PATH) as conn:
++    # sqlite3 的连接上下文只提交事务，不会关闭连接；closing 确保 Windows 可删除测试库。
++    with closing(sqlite3.connect(DB_PATH)) as conn, conn:
+         conn.execute('''CREATE TABLE IF NOT EXISTS materials
+                         (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, content TEXT, created_at TEXT)''')
+         conn.execute('''CREATE TABLE IF NOT EXISTS questions
+@@ -83,7 +85,7 @@ def save_material():
+     if len(content) > 200000:
+         return jsonify({'ok': False, 'msg': '单份资料不能超过 200000 个字符'}), 400
+ 
+-    with sqlite3.connect(DB_PATH) as conn:
++    with closing(sqlite3.connect(DB_PATH)) as conn, conn:
+         cursor = conn.execute(
+             'INSERT INTO materials (title, content, created_at) VALUES (?,?,?)',
+             (title, content, datetime.now().isoformat())
+@@ -102,7 +104,7 @@ def generate_questions():
+     if not positive_int(material_id):
+         return jsonify({'ok': False, 'msg': 'material_id 必须是正整数'}), 400
+ 
+-    with sqlite3.connect(DB_PATH) as conn:
++    with closing(sqlite3.connect(DB_PATH)) as conn, conn:
+         material = conn.execute('SELECT id FROM materials WHERE id=?', (material_id,)).fetchone()
+         if not material:
+             return jsonify({'ok': False, 'msg': '资料不存在'}), 404
+@@ -132,7 +134,7 @@ def submit_answer():
+     if len(user_answer) > 20000:
+         return jsonify({'ok': False, 'msg': '答案不能超过 20000 个字符'}), 400
+ 
+-    with sqlite3.connect(DB_PATH) as conn:
++    with closing(sqlite3.connect(DB_PATH)) as conn, conn:
+         row = conn.execute('SELECT answer, analysis FROM questions WHERE id=?', (question_id,)).fetchone()
+         if not row:
+             return jsonify({'ok': False, 'msg': '题目不存在'}), 404
+@@ -176,7 +178,7 @@ def submit_answer():
+ 
+ @app.route('/api/stats')
+ def stats():
+-    with sqlite3.connect(DB_PATH) as conn:
++    with closing(sqlite3.connect(DB_PATH)) as conn, conn:
+         total_q = conn.execute('SELECT COUNT(*) FROM questions').fetchone()[0]
+         total_a = conn.execute('SELECT COUNT(*) FROM answers').fetchone()[0]
+         avg = conn.execute('SELECT AVG(score) FROM answers').fetchone()[0] or 0
+diff --git a/source/tests/test_app.py b/source/tests/test_app.py
+index a310f6e..52c6ef2 100644
+--- a/source/tests/test_app.py
++++ b/source/tests/test_app.py
+@@ -1,8 +1,8 @@
+-import json
+ import sqlite3
+ import sys
+ import tempfile
+ import unittest
++from contextlib import closing
+ from pathlib import Path
+ 
+ SOURCE_DIR = Path(__file__).resolve().parents[1]
+@@ -41,7 +41,7 @@ class StudyCompanionTestCase(unittest.TestCase):
+     def test_material_uses_default_title_and_persists_content(self):
+         material_id = self.create_material(title='', content='TCP 三次握手')
+         self.assertIsInstance(material_id, int)
+-        with sqlite3.connect(study_app.DB_PATH) as conn:
++        with closing(sqlite3.connect(study_app.DB_PATH)) as conn, conn:
+             row = conn.execute('SELECT title, content FROM materials WHERE id=?', (material_id,)).fetchone()
+         self.assertEqual(row, ('未命名资料', 'TCP 三次握手'))
+ 
+@@ -104,7 +104,7 @@ class StudyCompanionTestCase(unittest.TestCase):
+         self.assertEqual(response.status_code, 200)
+         self.assertIn('score', data)
+         self.assertIn('feedback', data)
+-        with sqlite3.connect(study_app.DB_PATH) as conn:
++        with closing(sqlite3.connect(study_app.DB_PATH)) as conn, conn:
+             saved = conn.execute('SELECT question_id, user_answer FROM answers').fetchone()
+         self.assertEqual(saved, (question['id'], '客观实在性是物质的唯一特性，它不依赖于人的感觉和意识。'))
+ 
