@@ -7,7 +7,11 @@ AI 客户端：调用 OpenAI 兼容的 Chat Completions 接口完成真实出题
 - OpenAI
 - 其他任意 OpenAI 兼容网关
 
-通过环境变量配置（无需任何 SDK，仅用标准库 urllib）：
+配置方式（任选其一，无需任何 SDK，仅用标准库 urllib）：
+1. 真实环境变量（优先级最高）
+2. 项目目录下的 `.env` 文件（复制 `.env.example` 填入即可，已被 .gitignore 忽略）
+
+配置项：
 - AI_API_KEY   必填；未配置时 is_available() 返回 False，后端自动回退到本地示例题库 / 规则评分
 - AI_BASE_URL  接口地址，默认 https://api.moonshot.cn/v1
 - AI_MODEL     模型名，默认 moonshot-v1-8k
@@ -17,6 +21,39 @@ import json
 import os
 import urllib.error
 import urllib.request
+
+
+def load_dotenv(path=None):
+    """极简 .env 加载：把 KEY=VALUE 写入 os.environ，已存在的环境变量优先。
+
+    查找顺序：当前工作目录 → 本文件所在目录（source）。找不到或解析失败则静默跳过，
+    不影响无 .env 时的正常运行。
+    """
+    if path is None:
+        candidates = [os.path.join(os.getcwd(), ".env")]
+        candidates.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
+        path = next((p for p in candidates if os.path.isfile(p)), None)
+    if not path or not os.path.isfile(path):
+        return
+    try:
+        with open(path, "r", encoding="utf-8-sig") as f:
+            for raw in f:
+                line = raw.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                key, _, value = line.partition("=")
+                key = key.strip()
+                value = value.strip()
+                if len(value) >= 2 and value[0] == value[-1] and value[0] in ("'", '"'):
+                    value = value[1:-1]
+                if key and key not in os.environ:
+                    os.environ[key] = value
+    except OSError:
+        pass
+
+
+# 模块导入时即加载 .env（app.py 会先 import ai_client，因此 DATABASE_PATH 等也能从 .env 读到）
+load_dotenv()
 
 DEFAULT_BASE_URL = "https://api.moonshot.cn/v1"
 DEFAULT_MODEL = "moonshot-v1-8k"

@@ -5,3 +5,5 @@ __pycache__/
 htmlcov/
 .env
 *.db-journal
+# 运行时数据库（演示/本地运行生成，勿提交）
+demo.db

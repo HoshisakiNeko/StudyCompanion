@@ -22,6 +22,8 @@ python app.py
 本项目通过 **OpenAI 兼容的 Chat Completions 接口**调用大模型，用于「根据资料真实出题」和「语义批改」。
 默认指向 Kimi / Moonshot，也兼容 DeepSeek、OpenAI 及任意 OpenAI 兼容网关，只需设置环境变量：
 
+> **更简单的方式（推荐）**：复制 `.env.example` 为 `.env`，填入密钥，然后双击 `demo.bat` 启动——无需每次手动设环境变量。`.env` 已被 `.gitignore` 忽略，不会提交到仓库。详细步骤见 `演示指南.md`。
+
 | 环境变量 | 说明 | 默认值 |
 |----------|------|--------|
 | `AI_API_KEY` | 必填，API 密钥；未配置时自动回退到内置题库与规则评分 | 无 |
