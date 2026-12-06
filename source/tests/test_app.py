@@ -1,8 +1,8 @@
-import json
 import sqlite3
 import sys
 import tempfile
 import unittest
+from contextlib import closing
 from pathlib import Path
 
 SOURCE_DIR = Path(__file__).resolve().parents[1]
@@ -41,7 +41,7 @@ class StudyCompanionTestCase(unittest.TestCase):
     def test_material_uses_default_title_and_persists_content(self):
         material_id = self.create_material(title='', content='TCP 三次握手')
         self.assertIsInstance(material_id, int)
-        with sqlite3.connect(study_app.DB_PATH) as conn:
+        with closing(sqlite3.connect(study_app.DB_PATH)) as conn, conn:
             row = conn.execute('SELECT title, content FROM materials WHERE id=?', (material_id,)).fetchone()
         self.assertEqual(row, ('未命名资料', 'TCP 三次握手'))
 
@@ -104,7 +104,7 @@ class StudyCompanionTestCase(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn('score', data)
         self.assertIn('feedback', data)
-        with sqlite3.connect(study_app.DB_PATH) as conn:
+        with closing(sqlite3.connect(study_app.DB_PATH)) as conn, conn:
             saved = conn.execute('SELECT question_id, user_answer FROM answers').fetchone()
         self.assertEqual(saved, (question['id'], '客观实在性是物质的唯一特性，它不依赖于人的感觉和意识。'))
 
