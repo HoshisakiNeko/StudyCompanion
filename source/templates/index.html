@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>研途搭子 - AI考研复习智能体</title>
+    <link rel="icon" href="data:,">
     <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
@@ -20,7 +21,7 @@
             <div class="upload-box">
                 <input type="text" id="material-title" placeholder="给这份资料起个名字（如：数据结构-树与二叉树）">
                 <textarea id="material-content" rows="8" placeholder="在这里粘贴你的复习资料文本..."></textarea>
-                <button onclick="generateQuestions()" class="btn-primary">AI 生成题目</button>
+                <button onclick="generateQuestions()" class="btn-primary" id="generate-btn">AI 生成题目</button>
             </div>
             <div class="stats-bar" id="stats-bar"></div>
         </section>
@@ -34,7 +35,7 @@
             <div class="question-card">
                 <h3 id="question-text"></h3>
                 <textarea id="answer-input" rows="5" placeholder="在这里写下你的答案..."></textarea>
-                <button onclick="submitAnswer()" class="btn-primary">提交答案</button>
+                <button onclick="submitAnswer()" class="btn-primary" id="submit-btn">提交答案</button>
             </div>
             <div id="result-box" style="display:none;"></div>
             <div id="next-box" style="display:none;">
@@ -93,13 +94,24 @@
             const answer = document.getElementById('answer-input').value;
             if (!answer.trim()) { alert('先写点答案吧'); return; }
 
-            const res = await fetch('/api/answer', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({question_id: 1 + currentIdx, user_answer: answer})
-            });
-            const data = await res.json();
+            const submitBtn = document.getElementById('submit-btn');
+            submitBtn.disabled = true;
+            try {
+                const res = await fetch('/api/answer', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({question_id: questions[currentIdx].id, user_answer: answer})
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) { throw new Error(data.msg || '提交失败'); }
+                showResult(data);
+            } catch (error) {
+                alert(error.message || '网络异常，请稍后重试');
+                submitBtn.disabled = false;
+            }
+        }
 
+        function showResult(data) {
             const box = document.getElementById('result-box');
             box.style.display = 'block';
             box.innerHTML = `

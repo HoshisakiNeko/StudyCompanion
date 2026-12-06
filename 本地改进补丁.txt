@@ -360,9 +360,6 @@ index d50d6dc..fdd5d88 100644
              const box = document.getElementById('result-box');
              box.style.display = 'block';
              box.innerHTML = `
-diff --git a/source/tests/__init__.py b/source/tests/__init__.py
-new file mode 100644
-index 0000000..e69de29
 diff --git a/source/tests/test_app.py b/source/tests/test_app.py
 new file mode 100644
 index 0000000..a310f6e
