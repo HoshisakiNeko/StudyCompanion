@@ -50,3 +50,35 @@ h1 { font-size: 32px; margin-bottom: 8px; }
 .result-analysis { color: #6e737d; }
 #next-box { text-align: center; margin-top: 20px; }
 footer { text-align: center; padding: 30px; color: #aaa; font-size: 13px; }
+
+/* 文件上传 */
+.upload-divider {
+    display: flex; align-items: center; margin: 16px 0 12px;
+    color: #aaa; font-size: 13px;
+}
+.upload-divider::before, .upload-divider::after {
+    content: ""; flex: 1; height: 1px; background: #eee;
+}
+.upload-divider span { padding: 0 12px; }
+.file-row { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+#material-file {
+    width: auto; flex: 1; min-width: 200px; margin-bottom: 0; padding: 8px;
+    border: 1px dashed #bbb; border-radius: 8px; background: #fafafa; cursor: pointer;
+}
+.file-name { color: #6e737d; font-size: 13px; }
+
+/* AI 状态徽标 */
+.ai-badge {
+    margin-top: 12px; padding: 6px 12px; border-radius: 20px;
+    font-size: 12px; text-align: center;
+}
+.ai-on { background: #e8f5e9; color: #2e7d32; }
+.ai-off { background: #fff3e0; color: #e67e22; }
+
+/* 批改来源标签 */
+.tag {
+    display: inline-block; margin-left: 8px; padding: 2px 10px; border-radius: 20px;
+    font-size: 12px; font-weight: normal; vertical-align: middle;
+}
+.tag-ai { background: #e8f5e9; color: #2e7d32; }
+.tag-rule { background: #fff3e0; color: #e67e22; }

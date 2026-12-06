@@ -17,11 +17,19 @@
         <!-- 首页：上传资料 -->
         <section id="section-upload">
             <h1>把复习资料丢进来，它替你出题</h1>
-            <p class="subtitle">粘贴讲义、笔记、真题文本，AI 自动生成模拟题并帮你批改</p>
+            <p class="subtitle">粘贴文本或上传 TXT / MD / PDF，AI 自动生成模拟题并帮你语义批改</p>
             <div class="upload-box">
                 <input type="text" id="material-title" placeholder="给这份资料起个名字（如：数据结构-树与二叉树）">
                 <textarea id="material-content" rows="8" placeholder="在这里粘贴你的复习资料文本..."></textarea>
+
+                <div class="upload-divider"><span>或上传文件（支持 TXT / MD / PDF，不超过 10MB）</span></div>
+                <div class="file-row">
+                    <input type="file" id="material-file" accept=".txt,.md,.pdf,text/plain,text/markdown,application/pdf">
+                    <span id="file-name" class="file-name">未选择文件</span>
+                </div>
+
                 <button onclick="generateQuestions()" class="btn-primary" id="generate-btn">AI 生成题目</button>
+                <div id="ai-badge" class="ai-badge ai-off">正在检测 AI 状态…</div>
             </div>
             <div class="stats-bar" id="stats-bar"></div>
         </section>
@@ -52,42 +60,84 @@
         let questions = [];
         let currentIdx = 0;
         let materialId = null;
+        let aiAvailable = false;
 
         async function generateQuestions() {
-            const title = document.getElementById('material-title').value || '未命名资料';
-            const content = document.getElementById('material-content').value || '（使用示例题库）';
+            const btn = document.getElementById('generate-btn');
+            const fileInput = document.getElementById('material-file');
+            const hasFile = fileInput.files && fileInput.files.length > 0;
 
-            const res = await fetch('/api/material', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({title, content})
-            });
-            const data = await res.json();
-            materialId = data.material_id;
+            if (hasFile && !/\.(txt|md|pdf)$/i.test(fileInput.files[0].name)) {
+                alert('仅支持 TXT / MD / PDF 文件');
+                return;
+            }
 
-            const res2 = await fetch('/api/generate_questions', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({material_id: materialId, use_mock: true})
-            });
-            const data2 = await res2.json();
-            questions = data2.questions;
-            currentIdx = 0;
+            setLoading(btn, true, hasFile ? '解析文件中…' : '保存资料中…');
+            try {
+                if (hasFile) {
+                    const fd = new FormData();
+                    fd.append('file', fileInput.files[0]);
+                    const title = document.getElementById('material-title').value.trim();
+                    if (title) fd.append('title', title);
+                    const res = await fetch('/api/upload', {method: 'POST', body: fd});
+                    const data = await res.json();
+                    if (!res.ok || !data.ok) throw new Error(data.msg || '文件上传失败');
+                    materialId = data.material_id;
+                } else {
+                    const title = document.getElementById('material-title').value || '未命名资料';
+                    const content = document.getElementById('material-content').value || '（使用示例题库）';
+                    const res = await fetch('/api/material', {
+                        method: 'POST',
+                        headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({title, content})
+                    });
+                    const data = await res.json();
+                    if (!res.ok || !data.ok) throw new Error(data.msg || '资料保存失败');
+                    materialId = data.material_id;
+                }
 
-            document.getElementById('section-upload').style.display = 'none';
-            document.getElementById('section-quiz').style.display = 'block';
-            showQuestion();
+                setLoading(btn, true, 'AI 生成题目中…');
+                const res2 = await fetch('/api/generate_questions', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({material_id: materialId})
+                });
+                const data2 = await res2.json();
+                if (!res2.ok || !data2.ok) throw new Error(data2.msg || '题目生成失败');
+                if (!data2.questions || !data2.questions.length) throw new Error('未能生成题目');
+
+                questions = data2.questions;
+                currentIdx = 0;
+                document.getElementById('section-upload').style.display = 'none';
+                document.getElementById('section-quiz').style.display = 'block';
+                showQuestion();
+            } catch (error) {
+                alert(error.message || '操作失败，请稍后重试');
+            } finally {
+                setLoading(btn, false);
+            }
+        }
+
+        function setLoading(btn, loading, text) {
+            if (loading) {
+                btn.dataset.original = btn.textContent;
+                btn.textContent = text || '处理中…';
+                btn.disabled = true;
+            } else {
+                btn.textContent = btn.dataset.original || 'AI 生成题目';
+                btn.disabled = false;
+            }
         }
 
         function showQuestion() {
             const q = questions[currentIdx];
-            document.getElementById('quiz-progress').textContent = `第 ${currentIdx+1} / ${questions.length} 题`;
+            document.getElementById('quiz-progress').textContent = `第 ${currentIdx + 1} / ${questions.length} 题`;
             document.getElementById('question-text').textContent = q.question;
             document.getElementById('answer-input').value = '';
             document.getElementById('result-box').style.display = 'none';
             document.getElementById('next-box').style.display = 'none';
             document.getElementById('answer-input').disabled = false;
-            document.querySelector('#section-quiz .btn-primary:not(#next-btn)').disabled = false;
+            document.getElementById('submit-btn').disabled = false;
         }
 
         async function submitAnswer() {
@@ -96,6 +146,7 @@
 
             const submitBtn = document.getElementById('submit-btn');
             submitBtn.disabled = true;
+            submitBtn.textContent = '批改中…';
             try {
                 const res = await fetch('/api/answer', {
                     method: 'POST',
@@ -108,32 +159,33 @@
             } catch (error) {
                 alert(error.message || '网络异常，请稍后重试');
                 submitBtn.disabled = false;
+                submitBtn.textContent = '提交答案';
             }
         }
 
         function showResult(data) {
+            const sourceTag = data.source === 'ai'
+                ? '<span class="tag tag-ai">AI 语义批改</span>'
+                : '<span class="tag tag-rule">规则评分（演示）</span>';
             const box = document.getElementById('result-box');
             box.style.display = 'block';
             box.innerHTML = `
-                <div class="result-score">得分：${data.score} / 100</div>
+                <div class="result-score">得分：${data.score} / 100 ${sourceTag}</div>
                 <div class="result-feedback"><strong>点评：</strong>${data.feedback}</div>
                 <div class="result-ref"><strong>参考答案：</strong>${data.reference}</div>
                 <div class="result-analysis"><strong>考点分析：</strong>${data.analysis}</div>
             `;
             document.getElementById('answer-input').disabled = true;
             document.getElementById('next-box').style.display = 'block';
+            document.getElementById('submit-btn').textContent = '提交答案';
 
             const nextBtn = document.getElementById('next-btn');
-            if (currentIdx >= questions.length - 1) {
-                nextBtn.textContent = '查看总结';
-            } else {
-                nextBtn.textContent = '下一题';
-            }
+            nextBtn.textContent = currentIdx >= questions.length - 1 ? '查看总结' : '下一题';
         }
 
         function nextQuestion() {
             if (currentIdx >= questions.length - 1) {
-                alert('所有题目已完成！这就是研途搭子的核心闭环：出题→答题→批改→考点分析。');
+                alert('所有题目已完成！这就是研途搭子的核心闭环：上传资料→出题→答题→批改→考点分析。');
                 resetAll();
             } else {
                 currentIdx++;
@@ -144,16 +196,47 @@
         function resetAll() {
             document.getElementById('section-quiz').style.display = 'none';
             document.getElementById('section-upload').style.display = 'block';
+            document.getElementById('material-content').value = '';
+            document.getElementById('material-file').value = '';
+            document.getElementById('file-name').textContent = '未选择文件';
             loadStats();
         }
 
         async function loadStats() {
-            const res = await fetch('/api/stats');
-            const data = await res.json();
-            document.getElementById('stats-bar').innerHTML =
-                `已生成 ${data.total_questions} 道题 · 已答 ${data.total_answers} 次 · 平均得分 ${data.avg_score}`;
+            try {
+                const res = await fetch('/api/stats');
+                const data = await res.json();
+                document.getElementById('stats-bar').innerHTML =
+                    `已生成 ${data.total_questions} 道题 · 已答 ${data.total_answers} 次 · 平均得分 ${data.avg_score}`;
+            } catch (e) {
+                document.getElementById('stats-bar').innerHTML = '';
+            }
         }
 
+        async function loadStatus() {
+            const badge = document.getElementById('ai-badge');
+            try {
+                const res = await fetch('/api/status');
+                const data = await res.json();
+                aiAvailable = data.ai_available;
+                if (data.ai_available) {
+                    badge.textContent = `AI 已启用 · ${data.ai_model}`;
+                    badge.className = 'ai-badge ai-on';
+                } else {
+                    badge.textContent = '演示模式（未配置 API Key，使用内置题库与规则评分）';
+                    badge.className = 'ai-badge ai-off';
+                }
+            } catch (e) {
+                badge.textContent = '';
+            }
+        }
+
+        document.getElementById('material-file').addEventListener('change', function () {
+            document.getElementById('file-name').textContent =
+                this.files.length ? this.files[0].name : '未选择文件';
+        });
+
+        loadStatus();
         loadStats();
     </script>
 </body>
